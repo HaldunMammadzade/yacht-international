@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Yacht International">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F3E5AB"/>
+      <stop offset="45%" stop-color="#D4AF37"/>
+      <stop offset="100%" stop-color="#8A6D1D"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#040812" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#040812"/>
+  <rect width="64" height="64" rx="14" fill="url(#glow)"/>
+  <g transform="translate(8 8) scale(1)">
+    <circle cx="24" cy="24" r="22.5" fill="none" stroke="url(#g)" stroke-width="1.5"/>
+    <circle cx="24" cy="24" r="19" fill="none" stroke="url(#g)" stroke-width="0.75" stroke-dasharray="1.2 2.5"/>
+    <path d="M24 7 L26.3 22 L24 24.2 L21.7 22 Z" fill="url(#g)"/>
+    <path d="M24 41 L21.7 26 L24 23.8 L26.3 26 Z" fill="url(#g)" opacity="0.55"/>
+    <path d="M7 24 L22 21.7 L24.2 24 L22 26.3 Z" fill="url(#g)" opacity="0.55"/>
+    <path d="M41 24 L26 26.3 L23.8 24 L26 21.7 Z" fill="url(#g)" opacity="0.55"/>
+    <circle cx="24" cy="24" r="8.4" fill="#040812" stroke="url(#g)" stroke-width="0.9"/>
+    <text x="24" y="27.6" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="10" font-weight="700" fill="url(#g)">YI</text>
+  </g>
+</svg>
