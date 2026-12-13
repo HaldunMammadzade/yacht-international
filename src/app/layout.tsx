@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Amiri, Cinzel, Plus_Jakarta_Sans, Tajawal } from "next/font/google";
 import "lenis/dist/lenis.css";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 // Latin fonts skip the metric fallback so Arabic glyphs fall through to Amiri / Tajawal.
@@ -34,8 +35,8 @@ const tajawal = Tajawal({
   display: "swap",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-const siteTitle = "Yacht International — Bespoke Maritime Brokerage & Direct Vessel Acquisition";
+const siteUrl = SITE_URL;
+const siteTitle = "Yacht International — Buy CE-Certified Luxury Yachts Direct from the Shipyard";
 const siteDescription =
   "CE-certified luxury yachts direct from the shipyard at up to 35–45% below European pricing, plus curated European & Dubai brokerage. Insured MAERSK delivery to Germany, Spain, Croatia, France, Dubai and Miami in 10–12 weeks.";
 
@@ -50,7 +51,18 @@ export const metadata: Metadata = {
   authors: [{ name: "Yacht International" }],
   creator: "Yacht International",
   publisher: "Yacht International",
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
+  verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
+  category: "Boats & Yachts",
   keywords: [
+    "buy yacht",
+    "yacht kaufen",
+    "Yacht aus China kaufen",
+    "yacht direkt ab Werft",
+    "yacht à vendre",
+    "yacht in vendita",
+    "يخوت للبيع",
     "yacht brokerage",
     "luxury yacht",
     "CE certified yacht",

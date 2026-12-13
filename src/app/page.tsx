@@ -3,6 +3,7 @@ import { Concierge } from "@/components/Concierge";
 import { Configurator } from "@/components/configurator/Configurator";
 import { Finale } from "@/components/Finale";
 import { Fleet } from "@/components/Fleet";
+import { JsonLd } from "@/components/JsonLd";
 import { Footer } from "@/components/Footer";
 import { Globe } from "@/components/Globe";
 import { Hero } from "@/components/Hero";
@@ -24,6 +25,7 @@ export default async function Home() {
 
   return (
     <LanguageProvider>
+      <JsonLd catalog={catalog} />
       <CatalogProvider catalog={catalog}>
         <SmoothScroll>
           <Preloader />
