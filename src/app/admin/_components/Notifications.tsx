@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useRouter } from "next/navigation";
 import { Bell, BellOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { removePushSubscription, savePushSubscription } from "../actions";
+import { inquiryPulse, removePushSubscription, savePushSubscription } from "../actions";
 import { useAdmin } from "../_i18n/provider";
 import { useToast } from "./toast";
 import { cx } from "./ui";
@@ -90,34 +90,81 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     };
   }, [ensureAudio]);
 
-  /* Live feed: every new inquiry appears instantly, with a sound when notifications are on. */
+  /* Live feed: every new inquiry appears instantly, with a sound when notifications are on.
+     Two independent channels feed the same handler (deduplicated by id):
+       1. Supabase Realtime (instant) — authenticated explicitly, otherwise RLS would hide the rows;
+       2. a light poll every 12 s and on tab focus — guarantees delivery behind proxies / flaky sockets. */
+  const seen = useRef<Set<string>>(new Set());
+  const onNew = useRef<(row: { id: string; client_name?: string; selected_yacht?: string; estimated_total?: number }) => void>(() => undefined);
+  useEffect(() => {
+   onNew.current = (row) => {
+    if (!row.id || seen.current.has(row.id)) return;
+    seen.current.add(row.id);
+    const text = n8.newInquiry(
+      row.client_name || n8.anonymous,
+      [row.selected_yacht, Number(row.estimated_total) > 0 ? eur(Number(row.estimated_total)) : ""].filter(Boolean).join(" · "),
+    );
+    toast.success(text);
+    if (enabledRef.current) {
+      const ctx = ensureAudio();
+      if (ctx) playChime(ctx);
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
+    if (document.visibilityState === "hidden") {
+      unseen.current += 1;
+      document.title = `(${unseen.current}) ${baseTitle.current}`;
+    }
+    router.refresh();
+   };
+  });
+
   useEffect(() => {
     const supabase = createClient();
-    const channel = supabase
-      .channel("admin-inquiries")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "inquiries" }, (payload) => {
-        const row = payload.new as { client_name?: string; selected_yacht?: string; estimated_total?: number; source?: string };
-        const text = n8.newInquiry(
-          row.client_name || n8.anonymous,
-          [row.selected_yacht, Number(row.estimated_total) > 0 ? eur(Number(row.estimated_total)) : ""].filter(Boolean).join(" · "),
-        );
-        toast.success(text);
-        if (enabledRef.current) {
-          const ctx = ensureAudio();
-          if (ctx) playChime(ctx);
-          if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
-        }
-        if (document.visibilityState === "hidden") {
-          unseen.current += 1;
-          document.title = `(${unseen.current}) ${baseTitle.current}`;
-        }
-        router.refresh();
-      })
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
+
+    const connect = async () => {
+      const { data } = await supabase.auth.getSession();
+      if (cancelled) return;
+      if (data.session) supabase.realtime.setAuth(data.session.access_token);
+      channel = supabase
+        .channel("admin-inquiries")
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "inquiries" }, (payload) =>
+          onNew.current(payload.new as { id: string; client_name?: string; selected_yacht?: string; estimated_total?: number }),
+        )
+        .subscribe();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void connect();
+    const { data: auth } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) supabase.realtime.setAuth(session.access_token);
+    });
+
+    let primed = false;
+    const poll = async () => {
+      if (document.visibilityState !== "visible") return;
+      const res = await inquiryPulse().catch(() => null);
+      if (!res?.ok || !res.data) return;
+      if (!primed) {
+        // First poll only records what is already there.
+        res.data.forEach((r) => seen.current.add(r.id));
+        primed = true;
+        return;
+      }
+      // Oldest first so several arrivals are announced in order.
+      [...res.data].reverse().forEach((r) => onNew.current(r));
+    };
+    void poll();
+    const timer = window.setInterval(poll, 12000);
+    const onFocus = () => void poll();
+    document.addEventListener("visibilitychange", onFocus);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onFocus);
+      auth.subscription.unsubscribe();
+      if (channel) void supabase.removeChannel(channel);
+    };
   }, []);
 
   const turnOn = async () => {

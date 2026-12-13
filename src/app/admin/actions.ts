@@ -657,3 +657,23 @@ export async function removePushSubscription(endpoint: string): Promise<ActionRe
     return fail(e, t);
   }
 }
+
+
+/** Latest inquiries, polled by the open dashboard as a delivery guarantee next to Realtime. */
+export async function inquiryPulse(): Promise<
+  ActionResult<{ id: string; client_name: string; selected_yacht: string; estimated_total: number; created_at: string }[]>
+> {
+  const { t } = await getT();
+  try {
+    const { supabase } = await requireAdmin();
+    const { data, error } = await supabase
+      .from("inquiries")
+      .select("id, client_name, selected_yacht, estimated_total, created_at")
+      .order("created_at", { ascending: false })
+      .limit(10);
+    if (error) return fail(dbError(error, t), t);
+    return { ok: true, data: (data ?? []).map((r) => ({ ...r, estimated_total: Number(r.estimated_total) })) };
+  } catch (e) {
+    return fail(e, t);
+  }
+}
