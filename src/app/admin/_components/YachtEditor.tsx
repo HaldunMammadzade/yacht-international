@@ -5,12 +5,12 @@ import { ChevronDown, ImagePlus, Languages, Loader2, Star, Trash2, UploadCloud, 
 import type { YachtRow, YachtStatus } from "@/lib/types";
 import { YACHT_BUCKET } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/client";
+import { MAX_INPUT_BYTES, optimizeImage } from "@/lib/image-optimize";
 import { removeStoredImage, saveYacht, translatePreview, type YachtInput } from "../actions";
 import { useToast } from "./toast";
 import { useAdmin } from "../_i18n/provider";
 import { Button, Field, Input, Select, Textarea, cx } from "./ui";
 
-const MAX_BYTES = 10 * 1024 * 1024;
 const LANG_TABS = [
   { id: "de", label: "Deutsch" },
   { id: "en", label: "English" },
@@ -107,7 +107,7 @@ export function YachtEditor({ yacht, onClose }: { yacht: YachtRow | null; onClos
     const images = files.filter((f) => f.type.startsWith("image/"));
     if (images.length < files.length) toast.error(e8.onlyImages);
     const valid = images.filter((f) => {
-      if (f.size > MAX_BYTES) {
+      if (f.size > MAX_INPUT_BYTES) {
         toast.error(e8.tooLarge(f.name));
         return false;
       }
@@ -120,7 +120,15 @@ export function YachtEditor({ yacht, onClose }: { yacht: YachtRow | null; onClos
     setUploading((n) => n + valid.length);
 
     await Promise.all(
-      valid.map(async (file) => {
+      valid.map(async (original) => {
+        let file: File;
+        try {
+          file = await optimizeImage(original); // resize for the website, keep quality
+        } catch {
+          toast.error(e8.unreadable(original.name));
+          setUploading((n) => n - 1);
+          return;
+        }
         const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-60);
         const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safe}`;
         const { error } = await supabase.storage.from(YACHT_BUCKET).upload(path, file, { cacheControl: "31536000", upsert: false });
