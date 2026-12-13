@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Globe, Menu, MessageCircle, X } from "lucide-react";
+import { useContact } from "@/components/providers/CatalogProvider";
 import { useLang } from "@/components/providers/LanguageProvider";
 import { useScrollTo } from "@/components/providers/SmoothScroll";
 import { Emblem, TelegramIcon, cx } from "@/components/ui";
-import { LANGS, telegramLink, whatsappLink } from "@/lib/data";
+import { LANGS } from "@/lib/data";
 import { DICTS } from "@/lib/i18n";
 
 export function LanguageToggle({ className, stretch = false }: { className?: string; stretch?: boolean }) {
@@ -139,6 +140,7 @@ export function LanguageMenu({ className }: { className?: string }) {
 
 export function Navbar() {
   const { t } = useLang();
+  const contact = useContact();
   const scrollTo = useScrollTo();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -211,7 +213,7 @@ export function Navbar() {
         <div className="flex items-center gap-2 sm:gap-3 xl:gap-2 2xl:gap-3">
           <LanguageMenu className="hidden sm:block" />
           <a
-            href={whatsappLink(t.concierge.waIntro)}
+            href={contact.whatsapp(t.concierge.waIntro)}
             target="_blank"
             rel="noopener noreferrer"
             className="hidden items-center gap-2 rounded-full bg-gold-gradient px-5 py-2.5 text-[11.5px] font-bold tracking-[0.14em] whitespace-nowrap text-midnight uppercase shadow-[0_8px_30px_-10px_rgba(212,175,55,0.7)] transition-all duration-500 hover:bg-[position:100%_center] md:inline-flex xl:px-4 xl:tracking-[0.12em] 2xl:px-5 2xl:tracking-[0.14em]"
@@ -220,7 +222,7 @@ export function Navbar() {
             {t.nav.consult}
           </a>
           <a
-            href={telegramLink(t.concierge.waIntro)}
+            href={contact.telegram(t.concierge.waIntro)}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={t.footer.telegram}
@@ -261,7 +263,7 @@ export function Navbar() {
             <LanguageToggle stretch />
             <div className="flex items-center gap-2">
               <a
-                href={whatsappLink(t.concierge.waIntro)}
+                href={contact.whatsapp(t.concierge.waIntro)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-gold-gradient px-4 py-2.5 text-[11px] font-bold tracking-[0.12em] whitespace-nowrap text-midnight uppercase sm:flex-none"
@@ -270,7 +272,7 @@ export function Navbar() {
                 {t.nav.consult}
               </a>
               <a
-                href={telegramLink(t.concierge.waIntro)}
+                href={contact.telegram(t.concierge.waIntro)}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={t.footer.telegram}

@@ -1,12 +1,9 @@
+import { hullLabel, navLabel, portLabel, trimLabel } from "@/lib/copy";
 import {
-  HULLS,
   LOCALES,
-  TRIMS,
-  WHATSAPP_DISPLAY,
   formatEUR,
   formatNumber,
   formatPercent,
-  type Configuration,
   type Lang,
   type Quote,
 } from "@/lib/data";
@@ -52,13 +49,20 @@ export function createOfferMeta(): OfferMeta {
   return { reference: `YI-${stamp}-${serial}`, issued: now };
 }
 
-export function buildOffer(config: Configuration, q: Quote, client: Client, meta: OfferMeta, t: Dict, lang: Lang): OfferDocument {
+export function buildOffer(
+  q: Quote,
+  client: Client,
+  meta: OfferMeta,
+  t: Dict,
+  lang: Lang,
+  phone: string,
+): OfferDocument {
   const eur = (v: number) => formatEUR(v, lang);
   const date = (ms: number) => new Intl.DateTimeFormat(LOCALES[lang], { dateStyle: "long", numberingSystem: "latn" }).format(ms);
   const c = t.config;
-  const hull = HULLS.find((h) => h.id === config.hull)!;
-  const trim = TRIMS.find((x) => x.id === config.trim)!;
-  const port = c.ports[q.port.id];
+  const hull = q.hullItem;
+  const trim = q.trimItem;
+  const port = portLabel(t, q.port);
   const add = (v: number) => (v === 0 ? c.included : `+ ${eur(v)}`);
 
   return {
@@ -78,10 +82,10 @@ export function buildOffer(config: Configuration, q: Quote, client: Client, meta
     ],
     vessel: [
       { label: c.steps.model, value: `${q.model.code} ${q.model.name} · ${formatNumber(q.model.lengthM, lang, 1)} m / ${q.model.lengthFt} ft · CE ${q.model.ceCategory}` },
-      { label: c.steps.hull, value: `${c.hulls[hull.id]} — ${c.hullFinish[hull.id]}` },
-      { label: c.steps.interior, value: c.trims[trim.id] },
+      { label: c.steps.hull, value: `${hullLabel(t, hull, lang)}${c.hullFinish[hull.id] ? ` — ${c.hullFinish[hull.id]}` : ""}` },
+      { label: c.steps.interior, value: trimLabel(t, trim, lang) },
       { label: c.steps.engine, value: `2 × ${q.engine.name} · ${q.engine.hp} HP` },
-      { label: c.steps.navigation, value: `${c.navTiers[q.nav.id]} — ${q.nav.hardware}` },
+      { label: c.steps.navigation, value: `${navLabel(t, q.nav, lang)} — ${q.nav.hardware}` },
       { label: c.steps.port, value: `${port.city}, ${port.country}` },
     ],
     pricing: [
@@ -112,7 +116,7 @@ export function buildOffer(config: Configuration, q: Quote, client: Client, meta
       consultant: t.offer.consultant,
     },
     terms: t.offer.terms,
-    consultant: { name: "Yacht International", role: t.offer.consultantRole, phone: WHATSAPP_DISPLAY },
+    consultant: { name: "Yacht International", role: t.offer.consultantRole, phone },
   };
 }
 

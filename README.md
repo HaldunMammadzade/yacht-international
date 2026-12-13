@@ -34,3 +34,15 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Admin dashboard (`/admin`)
+
+Chris can manage the whole site from `/admin` — no code needed.
+
+1. Copy `.env.example` to `.env.local` and add the Supabase URL + anon key.
+2. Supabase → SQL Editor → run `supabase/schema.sql` (tables, RLS, photo bucket, seed data).
+3. Supabase → Authentication → Users → **Add user** (email + password). The first user becomes the admin.
+   Turn off "Allow new users to sign up" under Authentication → Providers → Email.
+4. Open `/admin/login`.
+
+Without Supabase keys the public site keeps working with its built-in default data.

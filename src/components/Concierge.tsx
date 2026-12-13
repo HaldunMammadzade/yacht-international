@@ -4,40 +4,45 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MessageCircle, RotateCcw, Sparkles, X } from "lucide-react";
 import { useLang } from "@/components/providers/LanguageProvider";
 import { Emblem, LinkButton, TelegramIcon, cx } from "@/components/ui";
-import { MODELS, WHATSAPP_DISPLAY, telegramLink, tpl, whatsappLink, type ModelId } from "@/lib/data";
+import { useCatalog, useContact } from "@/components/providers/CatalogProvider";
+import { submitInquiry } from "@/lib/inquiries";
+import { tpl, type Profile, type YachtModel } from "@/lib/data";
 
 const STEPS = ["type", "budget", "country", "timeline"] as const;
 type StepKey = (typeof STEPS)[number];
 type Answers = Partial<Record<StepKey, string>>;
 
-const TYPE_MODEL: Record<string, ModelId | null> = {
-  sport: "yi38",
-  coupe: "yi48",
-  fly: "yi58",
-  trideck: "yi68",
+const TYPE_PROFILE: Record<string, Profile | null> = {
+  sport: "sport",
+  coupe: "coupe",
+  fly: "fly",
+  trideck: "trideck",
   brokerage: null,
 };
 const BUDGET_MAX: Record<string, number> = { b1: 200_000, b2: 400_000, b3: 700_000, b4: Infinity };
 const COUNTRY_WEEKS: Record<string, number> = { de: 12, es: 11, hr: 11, fr: 11, ae: 10, us: 12, other: 12 };
 
-function recommend(answers: Answers) {
-  const preferred = TYPE_MODEL[answers.type ?? ""];
-  if (!preferred) return null;
+function recommend(answers: Answers, models: YachtModel[]) {
+  const profile = TYPE_PROFILE[answers.type ?? ""];
+  if (!profile || models.length === 0) return null;
   const max = BUDGET_MAX[answers.budget ?? "b4"];
-  const ordered = [...MODELS].sort((a, b) => a.basePrice - b.basePrice);
-  const wanted = MODELS.find((m) => m.id === preferred)!;
-  if (wanted.basePrice <= max) return wanted;
-  return ordered.filter((m) => m.basePrice <= max).pop() ?? ordered[0];
+  const ordered = [...models].sort((a, b) => a.basePrice - b.basePrice);
+  const wanted = models.find((m) => m.profile === profile);
+  if (wanted && wanted.basePrice <= max) return wanted;
+  return ordered.filter((m) => m.basePrice <= max).pop() ?? wanted ?? ordered[0];
 }
 
 export function Concierge() {
-  const { t, eur, dir } = useLang();
+  const { t, eur, dir, lang } = useLang();
+  const { models } = useCatalog();
+  const contact = useContact();
   const c = t.concierge;
   const [open, setOpen] = useState(false);
   const [answers, setAnswers] = useState<Answers>({});
   const [typing, setTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
+  const saved = useRef(false);
 
   const step = STEPS.findIndex((k) => !answers[k]);
   const done = step === -1;
@@ -57,13 +62,14 @@ export function Concierge() {
   };
 
   const restart = () => {
+    saved.current = false;
     window.clearTimeout(timer.current);
     setTyping(false);
     setAnswers({});
   };
 
   const label = (key: StepKey, value: string) => c.options[key][value];
-  const model = done ? recommend(answers) : null;
+  const model = done ? recommend(answers, models) : null;
   const weeks = COUNTRY_WEEKS[answers.country ?? "other"];
 
   const waMessage = done
@@ -76,6 +82,18 @@ export function Concierge() {
         c.waOutro,
       ].join("\n")
     : "";
+
+  // Store the lead the first time the visitor hands the chat over to WhatsApp / Telegram.
+  const saveLead = () => {
+    if (saved.current || !done) return;
+    saved.current = true;
+    void submitInquiry({
+      source: "concierge",
+      yacht: model ? `${model.code} ${model.name}` : "Brokerage",
+      total: model?.basePrice,
+      summary: { language: lang, answers: Object.fromEntries(STEPS.map((k) => [k, label(k, answers[k]!)])), estimatedDeliveryWeeks: weeks },
+    }).catch(() => undefined);
+  };
 
   return (
     <>
@@ -174,11 +192,11 @@ export function Concierge() {
                   )}
                 </dl>
                 <div className="mt-4 flex flex-col gap-2">
-                  <LinkButton href={whatsappLink(waMessage)} className="w-full px-4 py-3 text-[11px]">
+                  <LinkButton href={contact.whatsapp(waMessage)} onClick={saveLead} className="w-full px-4 py-3 text-[11px]">
                     <MessageCircle className="h-3.5 w-3.5" />
                     {c.send}
                   </LinkButton>
-                  <LinkButton href={telegramLink(waMessage)} variant="ghost" className="w-full px-4 py-3 text-[11px]">
+                  <LinkButton href={contact.telegram(waMessage)} onClick={saveLead} variant="ghost" className="w-full px-4 py-3 text-[11px]">
                     <TelegramIcon className="h-3.5 w-3.5" />
                     {c.sendTelegram}
                   </LinkButton>
@@ -189,7 +207,7 @@ export function Concierge() {
         </div>
 
         <div className="border-t border-white/5 px-5 py-3 text-center text-[10.5px] text-alabaster/35" dir="ltr">
-          WhatsApp / Telegram · {WHATSAPP_DISPLAY}
+          WhatsApp / Telegram · {contact.display}
         </div>
       </div>
 

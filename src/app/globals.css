@@ -7,6 +7,7 @@
   --color-gold-deep: #a8862a;
   --color-champagne: #f3e5ab;
   --color-alabaster: #f8fafc;
+  --color-card: #0a1122;
 
   --ease-luxe: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -580,4 +581,39 @@ html[dir="rtl"] .lux-range::-webkit-slider-runnable-track {
   .no-print {
     display: none !important;
   }
+}
+
+
+/* ---------------------------------------------------------------------------
+   Admin dashboard: same midnight / gold identity as the website.
+   The dashboard is written with Tailwind's light "slate" palette; inside .admin-theme the
+   palette is mirrored (slate-50 darkest … slate-900 lightest) so every component follows the brand.
+   --------------------------------------------------------------------------- */
+.admin-theme {
+  --color-slate-50: #0d1528;
+  --color-slate-100: #131c32;
+  --color-slate-200: #1f2a44;
+  --color-slate-300: #2f3d5c;
+  --color-slate-400: #6f7e9a;
+  --color-slate-500: #92a0ba;
+  --color-slate-600: #adb8cc;
+  --color-slate-700: #cad2df;
+  --color-slate-800: #e3e8f0;
+  --color-slate-900: #f8fafc;
+
+  --color-blue-50: rgb(59 130 246 / 0.12);
+  --color-blue-200: rgb(96 165 250 / 0.35);
+  --color-blue-700: #93c5fd;
+  --color-blue-900: #dbeafe;
+  --color-emerald-50: rgb(16 185 129 / 0.12);
+  --color-emerald-200: rgb(52 211 153 / 0.35);
+  --color-emerald-700: #6ee7b7;
+  --color-amber-50: rgb(212 175 55 / 0.12);
+  --color-amber-200: rgb(212 175 55 / 0.4);
+  --color-amber-700: #f3e5ab;
+  --color-amber-900: #f3e5ab;
+  --color-red-50: rgb(239 68 68 / 0.12);
+  --color-red-200: rgb(248 113 113 / 0.4);
+  --color-red-700: #fca5a5;
+  --color-red-900: #fecaca;
 }

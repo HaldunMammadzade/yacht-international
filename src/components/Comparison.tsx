@@ -6,22 +6,24 @@ import { ChevronsLeftRight, ShieldCheck } from "lucide-react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { useLang } from "@/components/providers/LanguageProvider";
 import { SectionHeading, cx, glass } from "@/components/ui";
-import { DEFAULT_CONFIG, MODELS, quote, tpl, type ModelId } from "@/lib/data";
+import { useCatalog } from "@/components/providers/CatalogProvider";
+import { DEFAULT_CONFIG, getModel, quote, tpl, type ModelId } from "@/lib/data";
 
 const clamp = (v: number) => Math.min(94, Math.max(6, v));
 
 export function Comparison() {
   const { t, eur, pct, dir } = useLang();
   const c = t.compare;
+  const catalog = useCatalog();
   const [modelId, setModelId] = useState<ModelId>("yi58");
   const [pos, setPos] = useState(50);
   const frameRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
 
-  const model = MODELS.find((m) => m.id === modelId)!;
+  const model = getModel(modelId, catalog);
   const grossSaving = model.euPrice - model.basePrice;
   const grossPct = (grossSaving / model.euPrice) * 100;
-  const net = quote({ ...DEFAULT_CONFIG, model: modelId, port: "hamburg" }).saving;
+  const net = quote({ ...DEFAULT_CONFIG, model: model.id, port: "hamburg" }, catalog).saving;
 
   const moveTo = (clientX: number) => {
     const rect = frameRef.current?.getBoundingClientRect();
@@ -59,13 +61,13 @@ export function Comparison() {
 
         <div data-reveal className="mt-12 flex justify-center">
           <div className={`${glass} flex flex-wrap justify-center gap-1 rounded-full p-1.5`}>
-            {MODELS.map((m) => (
+            {catalog.models.map((m) => (
               <button
                 key={m.id}
                 onClick={() => setModelId(m.id)}
                 className={cx(
                   "cursor-pointer rounded-full px-4 py-2 font-serif text-[13px] tracking-[0.14em] transition-all duration-500 sm:px-6",
-                  modelId === m.id ? "bg-gold-gradient text-midnight" : "text-alabaster/60 hover:text-champagne",
+                  model.id === m.id ? "bg-gold-gradient text-midnight" : "text-alabaster/60 hover:text-champagne",
                 )}
               >
                 {m.code}

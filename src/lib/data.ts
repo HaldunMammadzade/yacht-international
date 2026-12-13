@@ -1,12 +1,24 @@
 export type Lang = "en" | "de" | "fr" | "it" | "ar";
 export const LANGS: readonly Lang[] = ["en", "de", "fr", "it", "ar"];
-export type ModelId = "yi38" | "yi48" | "yi58" | "yi68";
-export type HullId = "obsidian" | "alabaster" | "champagne" | "adriatic";
-export type TrimId = "cream" | "cognac" | "carbon";
-export type EngineTier = "std" | "performance" | "signature";
-export type NavId = "essential" | "pro" | "bridge";
-export type PortId = "hamburg" | "dubai" | "marbella" | "miami";
+/**
+ * Ids are plain strings because the live catalog (Supabase) can contain yachts, add-ons and
+ * destinations that did not exist when the default data below was written.
+ */
+export type ModelId = string;
+export type HullId = string;
+export type TrimId = string;
+export type EngineTier = string;
+export type NavId = string;
+export type PortId = string;
 export type Profile = "sport" | "coupe" | "fly" | "trideck";
+
+/** Admin-editable labels (the website's built-in dictionaries cover FR / IT and all default items). */
+export type Labels = Partial<Record<Lang, string>>;
+
+export function labelFor(labels: Labels | undefined, lang: Lang, fallback = "") {
+  if (!labels) return fallback;
+  return labels[lang] || labels.en || fallback;
+}
 
 export const WHATSAPP_NUMBER = "4915115846203";
 export const WHATSAPP_DISPLAY = "+49 151 15846203";
@@ -14,9 +26,25 @@ export const WHATSAPP_DISPLAY = "+49 151 15846203";
 export const TELEGRAM_NUMBER = WHATSAPP_NUMBER;
 export const TELEGRAM_DISPLAY = WHATSAPP_DISPLAY;
 
-export function whatsappLink(message: string) {
-  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+export function whatsappLink(message: string, number: string = WHATSAPP_NUMBER) {
+  return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
+
+/** Contact helpers bound to the desk number configured in the admin dashboard. */
+export function contactFor(rawNumber: string) {
+  const number = rawNumber.replace(/\D/g, "") || WHATSAPP_NUMBER;
+  const display = number === WHATSAPP_NUMBER ? WHATSAPP_DISPLAY : `+${number}`;
+  return {
+    number,
+    display,
+    whatsapp: (message: string) => whatsappLink(message, number),
+    telegram: (message?: string) => {
+      const chat = `https://t.me/+${number}`;
+      return message ? `${chat}?text=${encodeURIComponent(message)}` : chat;
+    },
+  };
+}
+export type Contact = ReturnType<typeof contactFor>;
 
 export function telegramLink(message?: string) {
   const chat = `https://t.me/+${TELEGRAM_NUMBER}`;
@@ -104,6 +132,9 @@ export interface YachtModel {
   image: string;
   imagePosition: string;
   engines: EngineOption[];
+  /** Live catalog only: gallery + localized marketing copy edited in the admin. */
+  images?: string[];
+  description?: Labels;
 }
 
 export const MODELS: YachtModel[] = [
@@ -241,14 +272,15 @@ export const MODELS: YachtModel[] = [
   },
 ];
 
-export const getModel = (id: ModelId) => MODELS.find((m) => m.id === id) ?? MODELS[2];
-
 export interface HullColor {
   id: HullId;
   hex: string;
   light: string;
   dark: string;
+  /** Fraction of the base price (0.024 = 2.4 %). Ignored when `fixed` is set. */
   rate: number;
+  fixed?: number;
+  labels?: Labels;
 }
 
 export const HULLS: HullColor[] = [
@@ -262,6 +294,8 @@ export interface Trim {
   id: TrimId;
   swatches: [string, string];
   rate: number;
+  fixed?: number;
+  labels?: Labels;
 }
 
 export const TRIMS: Trim[] = [
@@ -274,6 +308,7 @@ export interface NavSuite {
   id: NavId;
   hardware: string;
   price: number;
+  labels?: Labels;
 }
 
 export const NAV_SUITES: NavSuite[] = [
@@ -298,6 +333,9 @@ export interface Port {
   transitWeeks: number;
   totalWeeks: number;
   flag: string;
+  /** Live catalog only: names entered in the admin (used when the dictionaries have no entry). */
+  city?: string;
+  country?: string;
 }
 
 export const PORTS: Port[] = [
@@ -340,25 +378,97 @@ export const DEFAULT_CONFIG: Configuration = {
   port: "hamburg",
 };
 
+export type RoiPresetId = "dubai" | "marbella" | "split";
+
+export interface RoiPreset {
+  id: RoiPresetId;
+  rate: number;
+  weeks: number;
+  utilisation: number;
+}
+
+export const ROI_PRESETS: RoiPreset[] = [
+  { id: "dubai", rate: 2_900, weeks: 30, utilisation: 0.45 },
+  { id: "marbella", rate: 3_400, weeks: 16, utilisation: 0.5 },
+  { id: "split", rate: 2_800, weeks: 18, utilisation: 0.55 },
+];
+
+/** Business-owner controlled values (admin → Market & ROI settings). */
+export interface SiteSettings {
+  /** How much more the same yacht costs when bought in Europe, in percent (62 = 62 % dearer). */
+  euMarkupPercent: number;
+  whatsappNumber: string;
+}
+
+export const DEFAULT_SETTINGS: SiteSettings = { euMarkupPercent: 62, whatsappNumber: WHATSAPP_NUMBER };
+
+export const euPriceFor = (basePrice: number, markupPercent: number) =>
+  Math.round((basePrice * (1 + markupPercent / 100)) / 1000) * 1000;
+
+/** Everything the public calculators need. Built from Supabase when configured, otherwise from the defaults above. */
+export interface Catalog {
+  models: YachtModel[];
+  hulls: HullColor[];
+  trims: Trim[];
+  navSuites: NavSuite[];
+  ports: Port[];
+  roiPresets: RoiPreset[];
+  settings: SiteSettings;
+  /** True when the data came from the database. */
+  live: boolean;
+}
+
+export const DEFAULT_CATALOG: Catalog = {
+  models: MODELS.map((m) => ({ ...m, euPrice: euPriceFor(m.basePrice, DEFAULT_SETTINGS.euMarkupPercent) })),
+  hulls: HULLS,
+  trims: TRIMS,
+  navSuites: NAV_SUITES,
+  ports: PORTS,
+  roiPresets: ROI_PRESETS,
+  settings: DEFAULT_SETTINGS,
+  live: false,
+};
+
+export const getModel = (id: ModelId, catalog: Catalog = DEFAULT_CATALOG) =>
+  catalog.models.find((m) => m.id === id) ?? catalog.models.find((m) => m.id === DEFAULT_CONFIG.model) ?? catalog.models[0];
+
+/** Replaces any id that no longer exists in the catalog (e.g. a yacht that was just marked as sold). */
+export function resolveConfig(config: Configuration, catalog: Catalog): Configuration {
+  const model = getModel(config.model, catalog);
+  return {
+    model: model.id,
+    hull: (catalog.hulls.find((h) => h.id === config.hull) ?? catalog.hulls[0]).id,
+    trim: (catalog.trims.find((t) => t.id === config.trim) ?? catalog.trims[0]).id,
+    engine: (model.engines.find((e) => e.tier === config.engine) ?? model.engines[0]).tier,
+    nav: (catalog.navSuites.find((n) => n.id === config.nav) ?? catalog.navSuites[0]).id,
+    port: (catalog.ports.find((p) => p.id === config.port) ?? catalog.ports[0]).id,
+  };
+}
+
 const round500 = (n: number) => Math.round(n / 500) * 500;
 
-export function hullPrice(model: YachtModel, hull: HullId) {
-  return round500(model.basePrice * (HULLS.find((h) => h.id === hull)?.rate ?? 0));
+const optionCost = (basePrice: number, item: { rate: number; fixed?: number } | undefined) =>
+  item ? (item.fixed ?? round500(basePrice * item.rate)) : 0;
+
+export function hullPrice(model: YachtModel, hull: HullId, catalog: Catalog = DEFAULT_CATALOG) {
+  return optionCost(model.basePrice, catalog.hulls.find((h) => h.id === hull));
 }
 
-export function trimPrice(model: YachtModel, trim: TrimId) {
-  return round500(model.basePrice * (TRIMS.find((t) => t.id === trim)?.rate ?? 0));
+export function trimPrice(model: YachtModel, trim: TrimId, catalog: Catalog = DEFAULT_CATALOG) {
+  return optionCost(model.basePrice, catalog.trims.find((t) => t.id === trim));
 }
 
-export function quote(config: Configuration) {
-  const model = getModel(config.model);
-  const port = PORTS.find((p) => p.id === config.port) ?? PORTS[0];
+export function quote(config: Configuration, catalog: Catalog = DEFAULT_CATALOG) {
+  const model = getModel(config.model, catalog);
+  const port = catalog.ports.find((p) => p.id === config.port) ?? catalog.ports[0];
   const engine = model.engines.find((e) => e.tier === config.engine) ?? model.engines[0];
-  const nav = NAV_SUITES.find((n) => n.id === config.nav) ?? NAV_SUITES[0];
+  const nav = catalog.navSuites.find((n) => n.id === config.nav) ?? catalog.navSuites[0];
+  const hullItem = catalog.hulls.find((h) => h.id === config.hull) ?? catalog.hulls[0];
+  const trimItem = catalog.trims.find((t) => t.id === config.trim) ?? catalog.trims[0];
 
   const base = model.basePrice;
-  const hull = hullPrice(model, config.hull);
-  const trim = trimPrice(model, config.trim);
+  const hull = optionCost(base, hullItem);
+  const trim = optionCost(base, trimItem);
   const vessel = base + hull + trim + engine.price + nav.price;
 
   const freight = round500(port.freightBase * model.shippingFactor);
@@ -368,7 +478,7 @@ export function quote(config: Configuration) {
   const logistics = freight + handling + insurance + duty;
   const landed = vessel + logistics;
 
-  const euEquivalent = Math.round((model.euPrice / model.basePrice) * vessel / 1000) * 1000;
+  const euEquivalent = Math.round((vessel * (1 + catalog.settings.euMarkupPercent / 100)) / 1000) * 1000;
   const saving = euEquivalent - landed;
 
   return {
@@ -376,6 +486,8 @@ export function quote(config: Configuration) {
     port,
     engine,
     nav,
+    hullItem,
+    trimItem,
     base,
     hull,
     trim,
@@ -404,14 +516,6 @@ export function deliveryPhases(port: Port) {
     { key: "handover", start: T, end: T },
   ] as const;
 }
-
-export type RoiPresetId = "dubai" | "marbella" | "split";
-
-export const ROI_PRESETS: { id: RoiPresetId; rate: number; weeks: number; utilisation: number }[] = [
-  { id: "dubai", rate: 2_900, weeks: 30, utilisation: 0.45 },
-  { id: "marbella", rate: 3_400, weeks: 16, utilisation: 0.5 },
-  { id: "split", rate: 2_800, weeks: 18, utilisation: 0.55 },
-];
 
 export const ROI_COMMISSION = 0.25;
 export const ROI_FIXED_RATE = 0.09;

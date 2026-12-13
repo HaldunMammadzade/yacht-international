@@ -5,17 +5,14 @@ import { Anchor, Check, FileSignature, MapPin, Ship, ShieldCheck, TrendingDown }
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { useLang } from "@/components/providers/LanguageProvider";
 import { Button, SectionHeading, cx, glass } from "@/components/ui";
+import { useCatalog } from "@/components/providers/CatalogProvider";
+import { engineTierLabel, hullLabel, navLabel, portLabel, trimLabel } from "@/lib/copy";
 import {
   DEFAULT_CONFIG,
-  HULLS,
-  MODELS,
-  NAV_SUITES,
-  PORTS,
-  TRIMS,
   deliveryPhases,
-  getModel,
   hullPrice,
   quote,
+  resolveConfig,
   trimPrice,
   type Configuration,
   type ModelId,
@@ -25,9 +22,11 @@ import { OfferModal } from "./OfferModal";
 import { YachtSilhouette } from "./YachtSilhouette";
 
 export function Configurator() {
-  const { t, eur, num, pct } = useLang();
+  const { t, eur, num, pct, lang } = useLang();
   const c = t.config;
-  const [config, setConfig] = useState<Configuration>(DEFAULT_CONFIG);
+  const catalog = useCatalog();
+  const [picked, setConfig] = useState<Configuration>(DEFAULT_CONFIG);
+  const config = useMemo(() => resolveConfig(picked, catalog), [picked, catalog]);
   const [offerOpen, setOfferOpen] = useState(false);
   const closeOffer = useCallback(() => setOfferOpen(false), []);
 
@@ -40,10 +39,11 @@ export function Configurator() {
     return () => window.removeEventListener(CONFIGURE_EVENT, onConfigure);
   }, []);
 
-  const q = useMemo(() => quote(config), [config]);
-  const model = getModel(config.model);
-  const hull = HULLS.find((h) => h.id === config.hull)!;
-  const trim = TRIMS.find((x) => x.id === config.trim)!;
+  const q = useMemo(() => quote(config, catalog), [config, catalog]);
+  const model = q.model;
+  const hull = q.hullItem;
+  const trim = q.trimItem;
+  const portName = portLabel(t, q.port);
   const set = <K extends keyof Configuration>(key: K, value: Configuration[K]) =>
     setConfig((prev) => ({ ...prev, [key]: value }));
   const priceTag = (v: number) => (v === 0 ? c.included : `+${eur(v)}`);
@@ -79,10 +79,10 @@ export function Configurator() {
               </div>
 
               <div className="relative mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                <PreviewStat label={c.steps.hull} value={c.hulls[hull.id]} swatch={<span className="h-3 w-3 rounded-full ring-1 ring-white/30" style={{ background: hull.hex }} />} />
+                <PreviewStat label={c.steps.hull} value={hullLabel(t, hull, lang)} swatch={<span className="h-3 w-3 rounded-full ring-1 ring-white/30" style={{ background: hull.hex }} />} />
                 <PreviewStat
                   label={c.steps.interior}
-                  value={c.trims[trim.id]}
+                  value={trimLabel(t, trim, lang)}
                   swatch={
                     <span className="flex -space-x-1 rtl:space-x-reverse">
                       {trim.swatches.map((s) => (
@@ -92,7 +92,7 @@ export function Configurator() {
                   }
                 />
                 <PreviewStat label={c.steps.engine} value={`2 × ${num(q.engine.hp)} HP`} />
-                <PreviewStat label={c.steps.port} value={c.ports[q.port.id].city} />
+                <PreviewStat label={c.steps.port} value={portName.city} />
               </div>
 
               <div className="relative mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-white/10 pt-6">
@@ -116,7 +116,7 @@ export function Configurator() {
           <div className="space-y-4">
             <Group index="01" title={c.steps.model}>
               <div className="grid grid-cols-2 gap-2.5">
-                {MODELS.map((m) => (
+                {catalog.models.map((m) => (
                   <Option key={m.id} selected={config.model === m.id} onClick={() => set("model", m.id)}>
                     <div className="font-serif text-sm tracking-[0.16em] text-champagne">{m.code}</div>
                     <div className="mt-1 text-[13px] font-medium text-alabaster/90">{m.name}</div>
@@ -132,7 +132,7 @@ export function Configurator() {
 
             <Group index="02" title={c.steps.hull}>
               <div className="grid grid-cols-2 gap-2.5">
-                {HULLS.map((h) => (
+                {catalog.hulls.map((h) => (
                   <Option key={h.id} selected={config.hull === h.id} onClick={() => set("hull", h.id)}>
                     <div className="flex items-center gap-3">
                       <span
@@ -140,19 +140,19 @@ export function Configurator() {
                         style={{ background: `linear-gradient(145deg, ${h.light}, ${h.hex} 50%, ${h.dark})` }}
                       />
                       <div className="min-w-0">
-                        <div className="text-[13px] font-medium text-alabaster/90">{c.hulls[h.id]}</div>
-                        <div className="text-[11px] text-alabaster/45">{priceTag(hullPrice(model, h.id))}</div>
+                        <div className="text-[13px] font-medium text-alabaster/90">{hullLabel(t, h, lang)}</div>
+                        <div className="text-[11px] text-alabaster/45">{priceTag(hullPrice(model, h.id, catalog))}</div>
                       </div>
                     </div>
                   </Option>
                 ))}
               </div>
-              <p className="mt-3 text-xs text-alabaster/45">{c.hullFinish[hull.id]}</p>
+              <p className="mt-3 text-xs text-alabaster/45">{c.hullFinish[hull.id] ?? ""}</p>
             </Group>
 
             <Group index="03" title={c.steps.interior}>
               <div className="space-y-2.5">
-                {TRIMS.map((tr) => (
+                {catalog.trims.map((tr) => (
                   <Option key={tr.id} selected={config.trim === tr.id} onClick={() => set("trim", tr.id)}>
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
@@ -162,11 +162,11 @@ export function Configurator() {
                           ))}
                         </span>
                         <div>
-                          <div className="text-[13px] font-medium text-alabaster/90">{c.trims[tr.id]}</div>
-                          <div className="text-[11px] text-alabaster/45">{c.trimNotes[tr.id]}</div>
+                          <div className="text-[13px] font-medium text-alabaster/90">{trimLabel(t, tr, lang)}</div>
+                          <div className="text-[11px] text-alabaster/45">{c.trimNotes[tr.id] ?? ""}</div>
                         </div>
                       </div>
-                      <span className="shrink-0 text-xs text-champagne/80" dir="ltr">{priceTag(trimPrice(model, tr.id))}</span>
+                      <span className="shrink-0 text-xs text-champagne/80" dir="ltr">{priceTag(trimPrice(model, tr.id, catalog))}</span>
                     </div>
                   </Option>
                 ))}
@@ -179,7 +179,7 @@ export function Configurator() {
                   <Option key={e.tier} selected={config.engine === e.tier} onClick={() => set("engine", e.tier)}>
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <div className="text-[10px] font-semibold tracking-[0.24em] text-gold uppercase">{c.engineTiers[e.tier]}</div>
+                        {engineTierLabel(t, e.tier) && <div className="text-[10px] font-semibold tracking-[0.24em] text-gold uppercase">{engineTierLabel(t, e.tier)}</div>}
                         <div className="mt-1 text-[13px] font-medium text-alabaster/90">
                           <bdi>
                             2 × {e.name} · {num(e.hp)} HP
@@ -195,11 +195,11 @@ export function Configurator() {
 
             <Group index="05" title={c.steps.navigation}>
               <div className="space-y-2.5">
-                {NAV_SUITES.map((n) => (
+                {catalog.navSuites.map((n) => (
                   <Option key={n.id} selected={config.nav === n.id} onClick={() => set("nav", n.id)}>
                     <div className="flex items-center justify-between gap-3">
                       <div>
-                        <div className="text-[13px] font-medium text-alabaster/90">{c.navTiers[n.id]}</div>
+                        <div className="text-[13px] font-medium text-alabaster/90">{navLabel(t, n, lang)}</div>
                         <div className="mt-1 text-[11px] leading-relaxed text-alabaster/45">
                           <bdi>{n.hardware}</bdi>
                         </div>
@@ -213,13 +213,13 @@ export function Configurator() {
 
             <Group index="06" title={c.steps.port}>
               <div className="grid grid-cols-2 gap-2.5">
-                {PORTS.map((p) => (
+                {catalog.ports.map((p) => (
                   <Option key={p.id} selected={config.port === p.id} onClick={() => set("port", p.id)}>
                     <div className="flex items-center gap-2 text-[13px] font-medium text-alabaster/90">
                       <MapPin className="h-3.5 w-3.5 text-gold" />
-                      {c.ports[p.id].city}
+                      {portLabel(t, p).city}
                     </div>
-                    <div className="mt-1 text-[11px] text-alabaster/45">{c.ports[p.id].country}</div>
+                    <div className="mt-1 text-[11px] text-alabaster/45">{portLabel(t, p).country}</div>
                     <div className="mt-2 text-[11px] text-champagne/80">
                       ~{p.totalWeeks} {c.weeks}
                     </div>
@@ -243,10 +243,10 @@ export function Configurator() {
   function renderBreakdown() {
     const rows: [string, string][] = [
       [c.baseVessel, eur(q.base)],
-      [`${c.hullLine} · ${c.hulls[hull.id]}`, priceTag(q.hull)],
-      [`${c.interiorLine} · ${c.trims[trim.id]}`, priceTag(q.trim)],
-      [`${c.engineLine} · ${c.engineTiers[q.engine.tier]}`, priceTag(q.engine.price)],
-      [`${c.navLine} · ${c.navTiers[q.nav.id]}`, priceTag(q.nav.price)],
+      [`${c.hullLine} · ${hullLabel(t, hull, lang)}`, priceTag(q.hull)],
+      [`${c.interiorLine} · ${trimLabel(t, trim, lang)}`, priceTag(q.trim)],
+      [`${c.engineLine} · ${engineTierLabel(t, q.engine.tier) ?? q.engine.name}`, priceTag(q.engine.price)],
+      [`${c.navLine} · ${navLabel(t, q.nav, lang)}`, priceTag(q.nav.price)],
     ];
     const logistics: [string, string][] = [
       [c.freight, eur(q.freight)],
@@ -299,7 +299,7 @@ export function Configurator() {
   function renderTimeline() {
     const phases = deliveryPhases(q.port);
     const total = q.port.totalWeeks + 1;
-    const port = c.ports[q.port.id];
+    const port = portName;
     const colors = ["bg-champagne", "bg-gold/70", "bg-gold", "bg-[#3b82f6]/70", "bg-emerald-400/80"];
     return (
       <div className={`${glass} rounded-[28px] p-6 sm:p-8`}>

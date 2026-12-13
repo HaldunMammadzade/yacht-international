@@ -6,18 +6,19 @@ import { ArrowUpRight, Check, FileText, Gauge, Ruler, ShieldCheck, Users, Ship, 
 import { useLang } from "@/components/providers/LanguageProvider";
 import { useScrollTo } from "@/components/providers/SmoothScroll";
 import { Button, LinkButton, Modal, SectionHeading, TelegramIcon, cx, glass } from "@/components/ui";
-import { MODELS, telegramLink, tpl, whatsappLink, type ModelId, type YachtModel } from "@/lib/data";
+import { useCatalog, useContact } from "@/components/providers/CatalogProvider";
+import { modelCopy } from "@/lib/copy";
+import { tpl, type ModelId, type YachtModel } from "@/lib/data";
 import { requestConfigure } from "@/lib/events";
 
-const layout: Record<ModelId, string> = {
-  yi38: "lg:col-span-5",
-  yi48: "lg:col-span-7",
-  yi58: "lg:col-span-7",
-  yi68: "lg:col-span-5",
-};
+/** Alternating 5/7 · 7/5 bento rhythm; a lone last card spans the full row. */
+const SPANS = ["lg:col-span-5", "lg:col-span-7", "lg:col-span-7", "lg:col-span-5"];
+const spanFor = (i: number, total: number) => (total % 2 === 1 && i === total - 1 ? "lg:col-span-12" : SPANS[i % 4]);
 
 export function Fleet() {
-  const { t, eur, num } = useLang();
+  const { t, eur, num, lang } = useLang();
+  const { models } = useCatalog();
+  const contact = useContact();
   const scrollTo = useScrollTo();
   const [dossier, setDossier] = useState<YachtModel | null>(null);
   const closeDossier = useCallback(() => setDossier(null), []);
@@ -35,8 +36,8 @@ export function Fleet() {
         <SectionHeading eyebrow={t.fleet.eyebrow} title={t.fleet.title} subtitle={t.fleet.subtitle} />
 
         <div className="mt-16 grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-12">
-          {MODELS.map((m, i) => {
-            const copy = t.fleet.models[m.id];
+          {models.map((m, i) => {
+            const copy = modelCopy(t, m, lang);
             return (
               <article
                 key={m.id}
@@ -44,7 +45,7 @@ export function Fleet() {
                 style={{ "--reveal-delay": `${(i % 2) * 120}ms` } as CSSProperties}
                 className={cx(
                   "spot tilt group relative isolate min-h-[540px] overflow-hidden rounded-[28px] border border-white/10 bg-obsidian transition-[border-color,box-shadow] duration-700 hover:border-gold/40 hover:shadow-[0_30px_90px_-40px_rgba(212,175,55,0.45)] sm:min-h-[580px]",
-                  layout[m.id],
+                  spanFor(i, models.length),
                 )}
               >
                 <div className="absolute inset-x-0 top-0 -z-10 h-[56%] overflow-hidden">
@@ -132,11 +133,11 @@ export function Fleet() {
                 </div>
               </div>
               <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-                <LinkButton href={whatsappLink(`${t.concierge.waIntro}\n${t.fleet.brokerage.title}`)} variant="ghost" className="text-center">
+                <LinkButton href={contact.whatsapp(`${t.concierge.waIntro}\n${t.fleet.brokerage.title}`)} variant="ghost" className="text-center">
                   <MessageCircle className="h-4 w-4" />
                   {t.fleet.brokerage.cta}
                 </LinkButton>
-                <LinkButton href={telegramLink(`${t.concierge.waIntro}\n${t.fleet.brokerage.title}`)} variant="ghost" className="text-center">
+                <LinkButton href={contact.telegram(`${t.concierge.waIntro}\n${t.fleet.brokerage.title}`)} variant="ghost" className="text-center">
                   <TelegramIcon className="h-4 w-4" />
                   {t.footer.telegram}
                 </LinkButton>
@@ -168,9 +169,10 @@ function Spec({ icon, label, value }: { icon: ReactNode; label: string; value: s
 }
 
 function Dossier({ model: m, onConfigure }: { model: YachtModel; onConfigure: () => void }) {
-  const { t, eur, num } = useLang();
+  const { t, eur, num, lang } = useLang();
+  const contact = useContact();
   const d = t.dossier;
-  const copy = t.fleet.models[m.id];
+  const copy = modelCopy(t, m, lang);
 
   const dimensions: [string, string][] = [
     [d.loa, `${num(m.lengthM, 1)} m · ${m.lengthFt} ft`],
@@ -230,8 +232,21 @@ function Dossier({ model: m, onConfigure }: { model: YachtModel; onConfigure: ()
           </ul>
         </div>
 
-        <BulletList title={d.hull} items={copy.hull} />
-        <BulletList title={d.interior} items={copy.interior} />
+        {(m.images?.length ?? 0) > 1 && (
+          <div className="lg:col-span-2">
+            <h5 className="text-[11px] font-semibold tracking-[0.3em] text-gold uppercase">{lang === "de" ? "Galerie" : lang === "ar" ? "المعرض" : "Gallery"}</h5>
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {(m.images ?? []).slice(1).map((src) => (
+                <div key={src} className="relative aspect-[4/3] overflow-hidden rounded-xl border border-white/5">
+                  <Image src={src} alt={m.name} fill sizes="(min-width: 640px) 320px, 50vw" className="object-cover" />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {copy.hull.length > 0 && <BulletList title={d.hull} items={copy.hull} />}
+        {copy.interior.length > 0 && <BulletList title={d.interior} items={copy.interior} />}
 
         <div className="rounded-2xl border border-gold/20 bg-gold/[0.04] p-6 lg:col-span-2">
           <h5 className="text-[11px] font-semibold tracking-[0.3em] text-gold uppercase">{d.included}</h5>
@@ -251,7 +266,7 @@ function Dossier({ model: m, onConfigure }: { model: YachtModel; onConfigure: ()
             <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" />
           </Button>
           <LinkButton
-            href={whatsappLink(`${t.concierge.waIntro}\n${d.request}: ${m.code} ${m.name}`)}
+            href={contact.whatsapp(`${t.concierge.waIntro}\n${d.request}: ${m.code} ${m.name}`)}
             variant="ghost"
             className="flex-1"
           >
@@ -259,7 +274,7 @@ function Dossier({ model: m, onConfigure }: { model: YachtModel; onConfigure: ()
             {d.request}
           </LinkButton>
           <LinkButton
-            href={telegramLink(`${t.concierge.waIntro}\n${d.request}: ${m.code} ${m.name}`)}
+            href={contact.telegram(`${t.concierge.waIntro}\n${d.request}: ${m.code} ${m.name}`)}
             variant="ghost"
             className="flex-1"
           >

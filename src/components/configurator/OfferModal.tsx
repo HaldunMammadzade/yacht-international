@@ -4,7 +4,9 @@ import { useState, type FormEvent } from "react";
 import { ArrowLeft, Download, FileCheck2, MessageCircle, Printer } from "lucide-react";
 import { useLang } from "@/components/providers/LanguageProvider";
 import { Button, Emblem, Field, LinkButton, Modal, TelegramIcon, cx, inputClass, isEmail } from "@/components/ui";
-import { TELEGRAM_DISPLAY, WHATSAPP_DISPLAY, telegramLink, whatsappLink, type Configuration, type Quote } from "@/lib/data";
+import { useContact } from "@/components/providers/CatalogProvider";
+import { submitInquiry } from "@/lib/inquiries";
+import type { Configuration, Quote } from "@/lib/data";
 import { buildOffer, createOfferMeta, downloadOffer, offerWhatsappMessage, type Client, type OfferMeta, type OfferRow } from "./offer";
 
 export function OfferModal({
@@ -19,6 +21,7 @@ export function OfferModal({
   quote: Quote;
 }) {
   const { t, lang } = useLang();
+  const contact = useContact();
   const [client, setClient] = useState<Client>({ name: "", email: "", contact: "" });
   const [meta, setMeta] = useState<OfferMeta | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,10 +37,31 @@ export function OfferModal({
       return;
     }
     setError(null);
-    setMeta(createOfferMeta());
+    const offerMeta = createOfferMeta();
+    setMeta(offerMeta);
+    // Fire-and-forget: the visitor always gets their offer, even if the lead cannot be stored.
+    void submitInquiry({
+      source: "configurator",
+      name: client.name,
+      email: client.email,
+      phone: client.contact,
+      yacht: `${quote.model.code} ${quote.model.name}`,
+      total: quote.landed,
+      summary: {
+        reference: offerMeta.reference,
+        language: lang,
+        configuration: config,
+        vessel: quote.vessel,
+        freight: quote.freight,
+        logistics: quote.logistics,
+        euEquivalent: quote.euEquivalent,
+        saving: quote.saving,
+        port: quote.port.id,
+      },
+    }).catch(() => undefined);
   };
 
-  const doc = meta ? buildOffer(config, quote, client, meta, t, lang) : null;
+  const doc = meta ? buildOffer(quote, client, meta, t, lang, contact.display) : null;
   const offerMsg = doc ? offerWhatsappMessage(doc, t.offer.waIntro, t.offer.waClient) : "";
 
   return (
@@ -144,13 +168,13 @@ export function OfferModal({
           </div>
 
           <div className="no-print mx-auto mt-6 flex max-w-3xl flex-col gap-3">
-            <LinkButton href={whatsappLink(offerMsg)} className="w-full py-4">
+            <LinkButton href={contact.whatsapp(offerMsg)} className="w-full py-4">
               <MessageCircle className="h-4 w-4" />
-              {t.offer.sendWhatsapp} <span dir="ltr">({WHATSAPP_DISPLAY})</span>
+              {t.offer.sendWhatsapp} <span dir="ltr">({contact.display})</span>
             </LinkButton>
-            <LinkButton href={telegramLink(offerMsg)} variant="ghost" className="w-full py-4">
+            <LinkButton href={contact.telegram(offerMsg)} variant="ghost" className="w-full py-4">
               <TelegramIcon className="h-4 w-4" />
-              {t.offer.sendTelegram} <span dir="ltr">({TELEGRAM_DISPLAY})</span>
+              {t.offer.sendTelegram} <span dir="ltr">({contact.display})</span>
             </LinkButton>
             <div className="grid gap-3 sm:grid-cols-3">
               <Button variant="glass" onClick={() => window.print()}>

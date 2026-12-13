@@ -5,16 +5,18 @@ import Image from "next/image";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ArrowUpRight, MessageCircle } from "lucide-react";
+import { useContact } from "@/components/providers/CatalogProvider";
 import { useLang } from "@/components/providers/LanguageProvider";
 import { useScrollTo } from "@/components/providers/SmoothScroll";
 import { Button, Eyebrow, LinkButton, SplitWords, TelegramIcon } from "@/components/ui";
-import { still, telegramLink, whatsappLink } from "@/lib/data";
+import { still } from "@/lib/data";
 
 const BAND = Array.from({ length: 4 }, (_, i) => i);
 
 /** Closing act: the film returns behind an oversized wordmark and a single invitation. */
 export function Finale() {
   const { t } = useLang();
+  const contact = useContact();
   const scrollTo = useScrollTo();
   const sectionRef = useRef<HTMLElement>(null);
   const f = t.finale;
@@ -69,11 +71,11 @@ export function Finale() {
           className="fx mt-10 flex w-full max-w-sm flex-col items-stretch gap-3 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:justify-center sm:gap-4"
           style={{ "--d": "560ms" } as CSSProperties}
         >
-          <LinkButton href={whatsappLink(t.concierge.waIntro)} className="px-9 py-4">
+          <LinkButton href={contact.whatsapp(t.concierge.waIntro)} className="px-9 py-4">
             <MessageCircle className="h-4 w-4" />
             {f.cta}
           </LinkButton>
-          <LinkButton href={telegramLink(t.concierge.waIntro)} variant="ghost" className="bg-midnight/40 px-9 py-4 backdrop-blur-md">
+          <LinkButton href={contact.telegram(t.concierge.waIntro)} variant="ghost" className="bg-midnight/40 px-9 py-4 backdrop-blur-md">
             <TelegramIcon className="h-4 w-4" />
             {f.telegram}
           </LinkButton>

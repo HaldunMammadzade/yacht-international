@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { Anchor, Camera, CheckCircle2, Crown, KeyRound, Lock, MessageCircle, Radio, ShieldCheck, Ship } from "lucide-react";
+import { useContact } from "@/components/providers/CatalogProvider";
 import { useLang } from "@/components/providers/LanguageProvider";
 import { Button, Field, LinkButton, Modal, SectionHeading, TelegramIcon, cx, glass, inputClass, isEmail } from "@/components/ui";
-import { still, telegramLink, whatsappLink } from "@/lib/data";
+import { still } from "@/lib/data";
 
 const STEP_ICONS = [Camera, ShieldCheck, Ship, KeyRound];
 const PHOTO_STILLS = [2, 5, 7];
@@ -277,6 +278,7 @@ function Info({ label, value }: { label: string; value: string }) {
 
 function VipRequestForm() {
   const { t } = useLang();
+  const contact = useContact();
   const m = t.vault.modal;
   const [form, setForm] = useState({ name: "", email: "", phone: "", interest: 0, budget: 1 });
   const [error, setError] = useState<string | null>(null);
@@ -309,11 +311,11 @@ function VipRequestForm() {
         <h4 className="mt-6 font-serif text-2xl tracking-[0.05em] text-alabaster">{m.successTitle}</h4>
         <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-alabaster/60">{m.successText}</p>
         <div className="mt-8 flex flex-col gap-3">
-          <LinkButton href={whatsappLink(message)} className="w-full">
+          <LinkButton href={contact.whatsapp(message)} className="w-full">
             <MessageCircle className="h-4 w-4" />
             {m.whatsapp}
           </LinkButton>
-          <LinkButton href={telegramLink(message)} variant="ghost" className="w-full">
+          <LinkButton href={contact.telegram(message)} variant="ghost" className="w-full">
             <TelegramIcon className="h-4 w-4" />
             {m.telegram}
           </LinkButton>

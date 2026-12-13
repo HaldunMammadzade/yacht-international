@@ -96,15 +96,18 @@ export function LinkButton({
   variant = "gold",
   className,
   children,
+  onClick,
 }: {
   href: string;
   variant?: ButtonVariant;
   className?: string;
   children: ReactNode;
+  onClick?: () => void;
 }) {
   return (
     <a
       href={href}
+      onClick={onClick}
       target="_blank"
       rel="noopener noreferrer"
       className={buttonClass(variant, className)}

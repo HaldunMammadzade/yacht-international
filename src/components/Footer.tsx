@@ -2,13 +2,14 @@
 
 import { MessageCircle, Ship } from "lucide-react";
 import { LanguageToggle } from "@/components/Navbar";
+import { useContact } from "@/components/providers/CatalogProvider";
 import { useLang } from "@/components/providers/LanguageProvider";
 import { useScrollTo } from "@/components/providers/SmoothScroll";
 import { Emblem, TelegramIcon } from "@/components/ui";
-import { TELEGRAM_DISPLAY, WHATSAPP_DISPLAY, telegramLink, whatsappLink } from "@/lib/data";
 
 export function Footer() {
   const { t } = useLang();
+  const contact = useContact();
   const scrollTo = useScrollTo();
   const links = [
     { id: "#fleet", label: t.nav.fleet },
@@ -53,7 +54,7 @@ export function Footer() {
             <h4 className="text-[11px] font-semibold tracking-[0.32em] text-gold uppercase">{t.footer.office}</h4>
             <div className="mt-5 space-y-4">
               <a
-                href={whatsappLink(t.concierge.waIntro)}
+                href={contact.whatsapp(t.concierge.waIntro)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-3 text-sm text-alabaster/75 transition hover:text-champagne"
@@ -62,12 +63,12 @@ export function Footer() {
                 <span>
                   {t.footer.whatsapp}
                   <span className="block text-alabaster/45" dir="ltr">
-                    {WHATSAPP_DISPLAY}
+                    {contact.display}
                   </span>
                 </span>
               </a>
               <a
-                href={telegramLink(t.concierge.waIntro)}
+                href={contact.telegram(t.concierge.waIntro)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-3 text-sm text-alabaster/75 transition hover:text-champagne"
@@ -76,7 +77,7 @@ export function Footer() {
                 <span>
                   {t.footer.telegram}
                   <span className="block text-alabaster/45" dir="ltr">
-                    {TELEGRAM_DISPLAY}
+                    {contact.display}
                   </span>
                 </span>
               </a>

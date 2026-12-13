@@ -5,7 +5,8 @@ import { CalendarRange, Coins, Percent, Timer } from "lucide-react";
 import { AnimatedNumber } from "@/components/AnimatedNumber";
 import { useLang } from "@/components/providers/LanguageProvider";
 import { SectionHeading, cx, glass, rangeStyle } from "@/components/ui";
-import { ROI_PRESETS, charterRoi, type RoiPresetId } from "@/lib/data";
+import { useCatalog } from "@/components/providers/CatalogProvider";
+import { charterRoi, type RoiPresetId } from "@/lib/data";
 
 const VALUE = { min: 120_000, max: 1_500_000, step: 5_000 };
 const WEEKS = { min: 12, max: 36, step: 1 };
@@ -14,6 +15,7 @@ const RATE = { min: 1_000, max: 12_000, step: 100 };
 export function RoiCalculator() {
   const { t, eur, num, pct } = useLang();
   const r = t.roi;
+  const { roiPresets: ROI_PRESETS } = useCatalog();
   const [value, setValue] = useState(430_000);
   const [weeks, setWeeks] = useState(ROI_PRESETS[0].weeks);
   const [rate, setRate] = useState(ROI_PRESETS[0].rate);
