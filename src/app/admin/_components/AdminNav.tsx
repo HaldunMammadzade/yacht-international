@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { ExternalLink, LayoutDashboard, Settings2, Ship, Tags } from "lucide-react";
 import { useAdmin } from "../_i18n/provider";
 import { AdminLogo } from "./Logo";
+import { NotifyToggle } from "./Notifications";
 import { LangSwitch } from "./LangSwitch";
 import { cx } from "./ui";
 
@@ -54,6 +55,7 @@ export function AdminNav({ account }: { account: ReactNode }) {
           >
             <ExternalLink className="h-4 w-4" /> {t.nav.viewSite}
           </Link>
+          <NotifyToggle wide />
           <LangSwitch />
           {account}
         </div>
@@ -64,6 +66,7 @@ export function AdminNav({ account }: { account: ReactNode }) {
         <div className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <AdminLogo size="sm" />
           <div className="flex items-center gap-2">
+            <NotifyToggle />
             <LangSwitch />
             <div className="max-w-40">{account}</div>
           </div>

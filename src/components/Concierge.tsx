@@ -5,7 +5,7 @@ import { MessageCircle, RotateCcw, Sparkles, X } from "lucide-react";
 import { useLang } from "@/components/providers/LanguageProvider";
 import { Emblem, LinkButton, TelegramIcon, cx } from "@/components/ui";
 import { useCatalog, useContact } from "@/components/providers/CatalogProvider";
-import { submitInquiry } from "@/lib/inquiries";
+import { attachInquiryContact, submitInquiry } from "@/lib/inquiries";
 import { tpl, type Profile, type YachtModel } from "@/lib/data";
 
 const STEPS = ["type", "budget", "country", "timeline"] as const;
@@ -42,7 +42,10 @@ export function Concierge() {
   const [typing, setTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number | undefined>(undefined);
-  const saved = useRef(false);
+  const leadId = useRef<string | null>(null);
+  const [contactName, setContactName] = useState("");
+  const [contactReach, setContactReach] = useState("");
+  const [contactState, setContactState] = useState<"idle" | "sending" | "sent" | "missing" | "error">("idle");
 
   const step = STEPS.findIndex((k) => !answers[k]);
   const done = step === -1;
@@ -62,7 +65,8 @@ export function Concierge() {
   };
 
   const restart = () => {
-    saved.current = false;
+    leadId.current = null;
+    setContactState("idle");
     window.clearTimeout(timer.current);
     setTyping(false);
     setAnswers({});
@@ -83,16 +87,52 @@ export function Concierge() {
       ].join("\n")
     : "";
 
-  // Store the lead the first time the visitor hands the chat over to WhatsApp / Telegram.
-  const saveLead = () => {
-    if (saved.current || !done) return;
-    saved.current = true;
+  const leadSummary = () => ({
+    language: lang,
+    answers: Object.fromEntries(STEPS.map((k) => [k, label(k, answers[k]!)])),
+    estimatedDeliveryWeeks: weeks,
+  });
+
+  // The lead is stored as soon as the brief is complete, so it reaches the admin dashboard even if the
+  // visitor never taps WhatsApp / Telegram. Contact details can be attached to it afterwards.
+  useEffect(() => {
+    if (!done || leadId.current) return;
+    const id = crypto.randomUUID();
+    leadId.current = id;
     void submitInquiry({
+      id,
       source: "concierge",
       yacht: model ? `${model.code} ${model.name}` : "Brokerage",
       total: model?.basePrice,
-      summary: { language: lang, answers: Object.fromEntries(STEPS.map((k) => [k, label(k, answers[k]!)])), estimatedDeliveryWeeks: weeks },
+      summary: leadSummary(),
     }).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+
+  const sendContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const reach = contactReach.trim();
+    if (!reach) return setContactState("missing"); // only when the field is really empty
+    setContactState("sending");
+    const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reach);
+    let ok = false;
+    if (leadId.current) {
+      ok = Boolean((await attachInquiryContact({ id: leadId.current, name: contactName, contact: reach }).catch(() => null))?.ok);
+    }
+    if (!ok) {
+      // Fallback: never lose a contact — store it as its own lead.
+      const res = await submitInquiry({
+        source: "concierge",
+        name: contactName,
+        email: isEmail ? reach : "",
+        phone: isEmail ? "" : reach,
+        yacht: model ? `${model.code} ${model.name}` : "Brokerage",
+        total: model?.basePrice,
+        summary: leadSummary(),
+      }).catch(() => null);
+      ok = Boolean(res?.ok);
+    }
+    setContactState(ok ? "sent" : "error");
   };
 
   return (
@@ -191,12 +231,51 @@ export function Concierge() {
                     </div>
                   )}
                 </dl>
+                <form onSubmit={sendContact} className="mt-4 space-y-2 border-t border-white/10 pt-4">
+                  <div className="text-[11px] font-semibold tracking-[0.2em] text-gold uppercase">{c.contact.title}</div>
+                  <p className="text-[11.5px] leading-relaxed text-alabaster/50">{c.contact.hint}</p>
+                  {contactState === "sent" ? (
+                    <p className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-3 py-2.5 text-[12.5px] text-emerald-200">{c.contact.thanks}</p>
+                  ) : (
+                    <>
+                      <input
+                        value={contactName}
+                        onChange={(e) => setContactName(e.target.value)}
+                        placeholder={c.contact.name}
+                        autoComplete="name"
+                        maxLength={200}
+                        className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-[13px] text-alabaster outline-none placeholder:text-alabaster/35 focus:border-gold/60"
+                      />
+                      <input
+                        value={contactReach}
+                        onChange={(e) => {
+                          setContactReach(e.target.value);
+                          if (contactState === "missing" || contactState === "error") setContactState("idle");
+                        }}
+                        placeholder={c.contact.reach}
+                        autoComplete="email"
+                        maxLength={200}
+                        dir="ltr"
+                        className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-[13px] text-alabaster outline-none placeholder:text-alabaster/35 focus:border-gold/60"
+                      />
+                      {contactState === "missing" && <p className="text-[11.5px] text-red-300">{c.contact.missing}</p>}
+                      {contactState === "error" && <p className="text-[11.5px] text-red-300">{c.contact.failed}</p>}
+                      <button
+                        type="submit"
+                        disabled={contactState === "sending"}
+                        className="w-full cursor-pointer rounded-xl border border-gold/50 bg-gold/10 px-4 py-2.5 text-[11px] font-semibold tracking-[0.2em] text-champagne uppercase transition hover:bg-gold/20 disabled:opacity-60"
+                      >
+                        {c.contact.send}
+                      </button>
+                    </>
+                  )}
+                </form>
                 <div className="mt-4 flex flex-col gap-2">
-                  <LinkButton href={contact.whatsapp(waMessage)} onClick={saveLead} className="w-full px-4 py-3 text-[11px]">
+                  <LinkButton href={contact.whatsapp(waMessage)} className="w-full px-4 py-3 text-[11px]">
                     <MessageCircle className="h-3.5 w-3.5" />
                     {c.send}
                   </LinkButton>
-                  <LinkButton href={contact.telegram(waMessage)} onClick={saveLead} variant="ghost" className="w-full px-4 py-3 text-[11px]">
+                  <LinkButton href={contact.telegram(waMessage)} variant="ghost" className="w-full px-4 py-3 text-[11px]">
                     <TelegramIcon className="h-3.5 w-3.5" />
                     {c.sendTelegram}
                   </LinkButton>

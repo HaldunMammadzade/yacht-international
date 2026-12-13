@@ -469,6 +469,16 @@ export const it: Dict = {
       model: "Modello suggerito",
     },
     waOutro: "Vi prego di contattarmi con disponibilità e un’offerta.",
+    contact: {
+      title: "Lasci i tuoi recapiti",
+      hint: "Facoltativo – il nostro consulente senior ti contatterà personalmente.",
+      name: "Il tuo nome",
+      reach: "Numero WhatsApp o e-mail",
+      send: "Invia i miei dati",
+      thanks: "Grazie – ti ricontatteremo a breve.",
+      missing: "Inserisci un numero WhatsApp o un’e-mail.",
+      failed: "Invio non riuscito. Usa WhatsApp o Telegram qui sotto.",
+    },
   },
   manifesto: {
     eyebrow: "La nostra convinzione",

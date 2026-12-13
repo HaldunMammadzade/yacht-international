@@ -8,6 +8,7 @@ import { AdminI18nProvider } from "../_i18n/provider";
 import { getT } from "../_i18n/server";
 import { AdminNav } from "../_components/AdminNav";
 import { ToastProvider } from "../_components/toast";
+import { NotificationProvider } from "../_components/Notifications";
 import { Button, Notice } from "../_components/ui";
 
 export default function PanelLayout({ children }: { children: ReactNode }) {
@@ -25,6 +26,7 @@ async function LocalizedShell({ children }: { children: ReactNode }) {
   return (
     <AdminI18nProvider lang={lang}>
       <ToastProvider>
+       <NotificationProvider>
         <div className="lg:flex">
           <AdminNav
             account={
@@ -41,6 +43,7 @@ async function LocalizedShell({ children }: { children: ReactNode }) {
             </div>
           </main>
         </div>
+       </NotificationProvider>
       </ToastProvider>
     </AdminI18nProvider>
   );

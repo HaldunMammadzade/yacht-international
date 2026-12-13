@@ -469,6 +469,16 @@ export const fr: Dict = {
       model: "Modèle suggéré",
     },
     waOutro: "Merci de me recontacter avec les disponibilités et une offre.",
+    contact: {
+      title: "Laissez vos coordonnées",
+      hint: "Facultatif – notre conseiller senior vous contactera personnellement.",
+      name: "Votre nom",
+      reach: "Numéro WhatsApp ou e-mail",
+      send: "Envoyer mes coordonnées",
+      thanks: "Merci – nous vous recontacterons très bientôt.",
+      missing: "Merci d’indiquer un numéro WhatsApp ou un e-mail.",
+      failed: "Envoi impossible pour le moment. Merci d’utiliser WhatsApp ou Telegram ci-dessous.",
+    },
   },
   manifesto: {
     eyebrow: "Notre conviction",

@@ -621,3 +621,39 @@ export async function translateMissing(): Promise<ActionResult<{ filled: number 
     return fail(e, t);
   }
 }
+
+
+/* ----------------------------------------------------------- push devices */
+
+export interface PushSubscriptionInput {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+export async function savePushSubscription(sub: PushSubscriptionInput): Promise<ActionResult> {
+  const { t } = await getT();
+  try {
+    const { supabase, user } = await requireAdmin();
+    if (!sub?.endpoint?.startsWith("https://") || !sub.keys?.p256dh || !sub.keys?.auth) throw new Error(t.errors.generic);
+    const { error } = await supabase.from("push_subscriptions").upsert(
+      { endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, user_email: user.email ?? "" },
+      { onConflict: "endpoint" },
+    );
+    if (error) return fail(dbError(error, t), t);
+    return { ok: true };
+  } catch (e) {
+    return fail(e, t);
+  }
+}
+
+export async function removePushSubscription(endpoint: string): Promise<ActionResult> {
+  const { t } = await getT();
+  try {
+    const { supabase } = await requireAdmin();
+    const { error } = await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+    if (error) return fail(dbError(error, t), t);
+    return { ok: true };
+  } catch (e) {
+    return fail(e, t);
+  }
+}

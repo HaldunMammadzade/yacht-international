@@ -1,9 +1,13 @@
 "use server";
 
+import { after } from "next/server";
+import { notifyAdmins } from "./push";
 import { isSupabaseConfigured } from "./supabase/env";
 import { createPublicClient } from "./supabase/server";
 
 export interface InquiryInput {
+  /** Client-generated id so the visitor can add contact details to the same lead afterwards. */
+  id?: string;
   source: "configurator" | "concierge";
   name?: string;
   email?: string;
@@ -33,6 +37,7 @@ export async function submitInquiry(input: InquiryInput): Promise<InquiryResult>
     const { error } = await createPublicClient()
       .from("inquiries")
       .insert({
+        ...(typeof input.id === "string" && /^[0-9a-f-]{36}$/i.test(input.id) ? { id: input.id } : {}),
         source: input.source,
         client_name: clip(input.name, 200),
         email: clip(input.email, 320),
@@ -42,7 +47,54 @@ export async function submitInquiry(input: InquiryInput): Promise<InquiryResult>
         configuration_summary: JSON.parse(summary),
         status: "new",
       });
-    return error ? { ok: false, reason: "failed" } : { ok: true };
+    if (error) return { ok: false, reason: "failed" };
+    after(() =>
+      notifyAdmins({
+        title: "Neue Anfrage · Yacht International",
+        body: [
+          input.source === "concierge" ? "Concierge" : "Konfigurator",
+          clip(input.name, 80) || "Neuer Interessent",
+          clip(input.yacht, 80),
+          total > 0 ? `${Math.round(total).toLocaleString("de-DE")} €` : "",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        url: "/admin",
+        tag: "inquiry",
+      }),
+    );
+    return { ok: true };
+  } catch {
+    return { ok: false, reason: "failed" };
+  }
+}
+
+/**
+ * Adds name / contact details to a lead the visitor created a moment ago.
+ * Goes through a restricted database function (see schema.sql) — the public cannot update rows directly.
+ */
+export async function attachInquiryContact(input: { id: string; name?: string; contact: string }): Promise<InquiryResult> {
+  if (!isSupabaseConfigured) return { ok: false, reason: "not_configured" };
+  const contact = clip(input.contact, 320);
+  if (!/^[0-9a-f-]{36}$/i.test(input.id ?? "") || !contact) return { ok: false, reason: "invalid" };
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
+  try {
+    const { error } = await createPublicClient().rpc("attach_inquiry_contact", {
+      p_id: input.id,
+      p_name: clip(input.name, 200),
+      p_email: isEmail ? contact : "",
+      p_phone: isEmail ? "" : clip(contact, 64),
+    });
+    if (error) return { ok: false, reason: "failed" };
+    after(() =>
+      notifyAdmins({
+        title: "Kontaktdaten erhalten · Yacht International",
+        body: [clip(input.name, 80), contact].filter(Boolean).join(" · "),
+        url: "/admin",
+        tag: "inquiry-contact",
+      }),
+    );
+    return { ok: true };
   } catch {
     return { ok: false, reason: "failed" };
   }

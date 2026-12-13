@@ -320,3 +320,55 @@ insert into public.config_addons (group_type, key, model_slug, label_en, label_d
   ('engine', 'performance', 'yi68', 'MAN V12-1400',                    'MAN V12-1400',                    'MAN V12-1400',                    128000, 'fixed', 2, '{"hp":1400}'),
   ('engine', 'signature',   'yi68', 'MAN V12-1650',                    'MAN V12-1650',                    'MAN V12-1650',                    165000, 'fixed', 3, '{"hp":1650}')
 on conflict do nothing;
+
+
+-- ---------------------------------------------------------------------------
+-- Concierge chat: let a visitor add their contact details to the lead they just created.
+-- The public cannot UPDATE inquiries directly; this function only fills contact fields of a
+-- fresh ('new', < 1 day old) lead whose random id the visitor already knows.
+-- ---------------------------------------------------------------------------
+create or replace function public.attach_inquiry_contact(p_id uuid, p_name text, p_email text, p_phone text)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.inquiries
+     set client_name = left(coalesce(nullif(trim(p_name), ''), client_name), 200),
+         email = left(coalesce(nullif(trim(p_email), ''), email), 320),
+         phone_whatsapp = left(coalesce(nullif(trim(p_phone), ''), phone_whatsapp), 64)
+   where id = p_id
+     and status = 'new'
+     and created_at > now() - interval '1 day';
+$$;
+revoke all on function public.attach_inquiry_contact(uuid, text, text, text) from public;
+grant execute on function public.attach_inquiry_contact(uuid, text, text, text) to anon, authenticated;
+
+
+-- ---------------------------------------------------------------------------
+-- Instant alerts for the admin
+-- 1) Realtime: the open dashboard hears new inquiries immediately (RLS still applies: admins only).
+-- 2) push_subscriptions: phones / browsers that enabled notifications (read by the server with the
+--    service-role key to send Web Push; admins may only manage their own devices).
+-- ---------------------------------------------------------------------------
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'inquiries'
+  ) then
+    alter publication supabase_realtime add table public.inquiries;
+  end if;
+end $$;
+
+create table if not exists public.push_subscriptions (
+  endpoint text primary key,
+  p256dh text not null,
+  auth text not null,
+  user_email text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table public.push_subscriptions enable row level security;
+
+drop policy if exists "push admin all" on public.push_subscriptions;
+create policy "push admin all" on public.push_subscriptions for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());

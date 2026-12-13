@@ -277,6 +277,7 @@ export interface Dict {
     waIntro: string;
     waLabels: { type: string; budget: string; country: string; timeline: string; model: string };
     waOutro: string;
+    contact: { title: string; hint: string; name: string; reach: string; send: string; thanks: string; missing: string; failed: string };
   };
   manifesto: { eyebrow: string; text: string; signature: string };
   globe: {
@@ -782,6 +783,16 @@ const en: Dict = {
       model: "Suggested model",
     },
     waOutro: "Please contact me with availability and an offer.",
+    contact: {
+      title: "Leave your details",
+      hint: "Optional – our senior consultant will contact you personally.",
+      name: "Your name",
+      reach: "WhatsApp number or e-mail",
+      send: "Send my details",
+      thanks: "Thank you – we will be in touch shortly.",
+      missing: "Please enter a WhatsApp number or e-mail.",
+      failed: "Could not send right now. Please use WhatsApp or Telegram below.",
+    },
   },
   manifesto: {
     eyebrow: "Our Conviction",
@@ -1312,6 +1323,16 @@ const de: Dict = {
       model: "Empfohlenes Modell",
     },
     waOutro: "Bitte kontaktieren Sie mich mit Verfügbarkeit und einem Angebot.",
+    contact: {
+      title: "Kontaktdaten hinterlassen",
+      hint: "Optional – unser Senior-Berater meldet sich persönlich bei Ihnen.",
+      name: "Ihr Name",
+      reach: "WhatsApp-Nummer oder E-Mail",
+      send: "Daten senden",
+      thanks: "Vielen Dank – wir melden uns in Kürze.",
+      missing: "Bitte WhatsApp-Nummer oder E-Mail angeben.",
+      failed: "Senden ist gerade nicht möglich. Bitte nutzen Sie WhatsApp oder Telegram unten.",
+    },
   },
   manifesto: {
     eyebrow: "Unsere Überzeugung",
@@ -1837,6 +1858,16 @@ const ar: Dict = {
       model: "الطراز المقترح",
     },
     waOutro: "يرجى التواصل معي بخصوص التوفر والعرض.",
+    contact: {
+      title: "اترك بيانات التواصل",
+      hint: "اختياري – سيتواصل معك مستشارنا الأول شخصيًا.",
+      name: "اسمك",
+      reach: "رقم واتساب أو البريد الإلكتروني",
+      send: "إرسال بياناتي",
+      thanks: "شكرًا لك – سنتواصل معك قريبًا.",
+      missing: "يرجى إدخال رقم واتساب أو بريد إلكتروني.",
+      failed: "تعذّر الإرسال الآن. يرجى استخدام واتساب أو تيليجرام أدناه.",
+    },
   },
   manifesto: {
     eyebrow: "قناعتنا",

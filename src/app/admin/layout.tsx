@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
+  manifest: "/admin.webmanifest",
+  appleWebApp: { capable: true, title: "YI Admin", statusBarStyle: "black-translucent" },
   title: { default: "Admin", template: "%s · Admin · Yacht International" },
   robots: { index: false, follow: false },
 };
